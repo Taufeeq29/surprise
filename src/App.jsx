@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { C } from './config.js'
+import CuteCake from './CuteCake.jsx'
 
 const rnd = (a, b) => a + Math.random() * (b - a)
 
@@ -38,12 +39,14 @@ function Burst({ n = 50 }) {
 }
 function Photo({ src, caption, i = 0 }) {
   const [bad, setBad] = useState(false)
-  return <motion.figure className="pol" style={{ rotate: (i % 2 ? 2 : -2) + 'deg' }} initial={{ opacity: 0, scale: .9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} whileHover={{ scale: 1.04, rotate: 0 }}>
+  return <motion.figure className="pol" style={{ rotate: (i % 2 ? 2 : -2) + 'deg' }} initial={{ opacity: 0, scale: .9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.1 }} whileHover={{ scale: 1.04, rotate: 0 }}>
     {bad ? <div className="ph ph-fallback">{['🌸', '💗', '☕', '🦋', '✨'][i % 5]}</div> : <img className="ph" src={src} alt={caption} loading="lazy" onError={() => setBad(true)} />}
     <figcaption className="cap">{caption}</figcaption>
   </motion.figure>
 }
-const Btn = ({ children, onClick, alt, glow, style }) => <button className={`btn ${alt ? 'alt' : ''} ${glow ? 'glow' : ''}`} onClick={onClick} style={style}>{children}</button>
+const Btn = ({ children, onClick, alt, glow, className = '', style }) => (
+  <button className={`btn ${alt ? 'alt' : ''} ${glow ? 'glow' : ''} ${className}`} onClick={onClick} style={style}>{children}</button>
+)
 const turn = { initial: { opacity: 0, rotateY: -25, x: 60 }, animate: { opacity: 1, rotateY: 0, x: 0 }, exit: { opacity: 0, rotateY: 25, x: -60 }, transition: { duration: .6 } }
 
 // ---------- pages ----------
@@ -52,49 +55,85 @@ function Cover({ next, startMusic }) {
   const go = () => { startMusic(); setOpen(true); setTimeout(next, 2200) }
   return <div className="page"><Ambient /><div className="z">
     <h1 className="big">{C.cover.title}</h1>
-    <p className="hand" style={{ fontSize: '1.6rem' }}>{C.cover.subtitle}</p>
-    <div style={{ height: open ? 130 : 0, transition: 'height 1s' }} />
+    <p className="hand-md">{C.cover.subtitle}</p>
+    <div className={`env-spacer ${open ? 'open' : ''}`} />
     <div className={`env ${open ? 'open' : ''}`}>
       <div className="letter">Dear {C.name}, ❤️</div>
       <div className="front" /><div className="ribbon" /><div className="flap" /><div className="seal">❤️</div>
     </div>
-    <Btn glow onClick={go} style={{ marginTop: '1.5rem' }}>{C.cover.button}</Btn>
+    <Btn glow onClick={go} style={{ marginTop: '1.25rem' }}>{C.cover.button}</Btn>
   </div></div>
 }
 
 function Memories({ next }) {
-  const rail = useRef(null), paused = useRef(false), [end, setEnd] = useState(false)
+  const rail = useRef(null), paused = useRef(false), resumeTimer = useRef(null), [end, setEnd] = useState(false)
+  const checkEnd = useCallback(() => {
+    const r = rail.current
+    if (r && r.scrollLeft + r.clientWidth >= r.scrollWidth - 8) setEnd(true)
+  }, [])
   useEffect(() => {
+    let carry = 0
     const t = setInterval(() => {
       const r = rail.current; if (!r || paused.current) return
-      if (r.scrollLeft + r.clientWidth >= r.scrollWidth - 4) { setEnd(true); return }
-      r.scrollBy({ left: 2, behavior: 'auto' })
+      if (r.scrollLeft + r.clientWidth >= r.scrollWidth - 8) { setEnd(true); return }
+      carry += 1.6
+      const step = Math.trunc(carry)
+      if (step > 0) {
+        r.scrollLeft += step
+        carry -= step
+      }
     }, 16)
-    return () => clearInterval(t)
+    return () => { clearInterval(t); clearTimeout(resumeTimer.current) }
   }, [])
-  const by = d => { const r = rail.current; r.scrollBy({ left: d * (r.clientWidth * .7), behavior: 'smooth' }) }
-  const hold = v => () => { paused.current = v }
+  const pause = () => { clearTimeout(resumeTimer.current); paused.current = true }
+  const resumeLater = () => { clearTimeout(resumeTimer.current); resumeTimer.current = setTimeout(() => { paused.current = false }, 2200) }
+  const resumeNow = () => { clearTimeout(resumeTimer.current); paused.current = false }
+  const by = d => {
+    const r = rail.current; if (!r) return
+    pause()
+    r.scrollBy({ left: d * (r.clientWidth * .72), behavior: 'smooth' })
+    resumeLater()
+  }
   return <div className="page"><Ambient icons={['🌷', '💗', '🌼']} n={10} /><div className="z">
     <h2>{C.memories.title}</h2>
-    <div className="rail" ref={rail} onPointerDown={hold(true)} onPointerUp={() => setTimeout(hold(false), 2500)} onMouseEnter={hold(true)} onMouseLeave={hold(false)}>
+    <div
+      className="rail"
+      ref={rail}
+      onScroll={checkEnd}
+      onTouchStart={pause}
+      onTouchEnd={resumeLater}
+      onTouchCancel={resumeLater}
+      onPointerDown={pause}
+      onPointerUp={resumeLater}
+      onPointerCancel={resumeLater}
+      onMouseEnter={pause}
+      onMouseLeave={resumeNow}
+    >
       {C.memories.photos.map((p, i) => <Photo key={i} i={i} {...p} />)}
     </div>
-    <div><Btn alt onClick={() => by(-1)}>←</Btn> <Btn alt onClick={() => by(1)}>→</Btn></div>
-    <p className="hand" style={{ fontSize: '1.6rem' }}>{C.memories.end}</p>
+    <div className="nav-btns"><Btn alt className="btn-nav" onClick={() => by(-1)} aria-label="Previous photo">←</Btn><Btn alt className="btn-nav" onClick={() => by(1)} aria-label="Next photo">→</Btn></div>
+    <p className="hand-md">{C.memories.end}</p>
     {end && <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}><Btn glow onClick={next}>{C.memories.button}</Btn></motion.div>}
-    {!end && <button onClick={next} style={{ background: 'none', border: 0, color: 'var(--coffee)', opacity: .6, textDecoration: 'underline', cursor: 'pointer' }}>skip ahead</button>}
+    {!end && <button onClick={next} className="skip-btn">skip ahead</button>}
   </div></div>
 }
 
 function Cheers({ next, sfx }) {
   const [pos, setPos] = useState({ x: 0, y: 0 }), [yes, setYes] = useState(false)
-  const dodge = e => { e.preventDefault(); setPos({ x: rnd(-110, 110), y: rnd(-150, 90) }) }
+  const dodge = e => {
+    e.preventDefault()
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1024
+    const maxX = w < 640 ? 70 : w < 1024 ? 110 : 140
+    const minY = w < 640 ? -85 : w < 1024 ? -115 : -135
+    const maxY = w < 640 ? 65 : 90
+    setPos({ x: rnd(-maxX, maxX), y: rnd(minY, maxY) })
+  }
   const onYes = () => { setYes(true); sfx.celebrate(); setTimeout(next, 3000) }
   return <div className="page"><Ambient n={18} /><div className="z">
     <h1 className="big">{C.cheers.title}</h1>
-    <p style={{ fontSize: '1.2rem' }}>{C.cheers.text}</p>
+    <p className="lead">{C.cheers.text}</p>
     <h2>{C.cheers.question}</h2>
-    <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', minHeight: 80 }}>
+    <div className="action-row">
       <Btn glow onClick={onYes}>{C.cheers.yes}</Btn>
       <motion.button className="btn alt" animate={pos} transition={{ type: 'spring', stiffness: 300, damping: 15 }}
         onMouseEnter={dodge} onTouchStart={dodge} onPointerDown={dodge} onClick={e => e.preventDefault()}>{C.cheers.no}</motion.button>
@@ -110,24 +149,18 @@ function Balloons({ next, sfx }) {
   const done = popped.length === 4
   const cutCake = () => { setCut(true); sfx.cut(); setTimeout(sfx.celebrate, 500) }
   if (stage === 'a') return <div className="page"><Ambient n={8} /><div className="z">
-    <h2>{C.balloons.intro}</h2><p>{C.balloons.sub}</p>
-    <div className="hand" style={{ fontSize: '2rem' }}>{popped.length}/4</div>
-    <div style={{ display: 'flex', gap: '1.4rem', flexWrap: 'wrap', justifyContent: 'center', minHeight: 170 }}>
+    <h2>{C.balloons.intro}</h2><p className="lead">{C.balloons.sub}</p>
+    <div className="hand-lg">{popped.length}/4</div>
+    <div className="balloons-wrap">
       {colors.map((c, i) => <AnimatePresence key={i}>{!popped.includes(i) && <motion.button className="balloon" aria-label="balloon" style={{ background: c, border: '1px solid #6f4e3733' }}
         animate={{ y: [0, -12, 0] }} transition={{ repeat: Infinity, duration: 2 + i * .4 }} exit={{ scale: 1.7, opacity: 0, transition: { duration: .2 } }} onClick={() => pop(i)} />}</AnimatePresence>)}
     </div>
     {fx && <Burst key={fx} n={14} />}
-    {done && <motion.div initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} className="z"><h1 className="big">{C.balloons.doneTitle}</h1><p>{C.balloons.doneText}</p><Btn glow onClick={() => setStage('b')}>{C.balloons.next}</Btn></motion.div>}
+    {done && <motion.div initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} className="z"><h1 className="big">{C.balloons.doneTitle}</h1><p className="lead">{C.balloons.doneText}</p><Btn glow onClick={() => setStage('b')}>{C.balloons.next}</Btn></motion.div>}
   </div></div>
   return <div className="page"><Ambient icons={['🎈', '💗', '✨']} n={10} /><div className="z">
     <h2>{C.cake.text}</h2>
-    <div className="cake" style={{ height: 200 }}>
-      {[0, 1].map(h => <motion.div key={h} className="half" style={{ clipPath: h ? 'inset(0 0 0 50%)' : 'inset(0 50% 0 0)' }} animate={cut ? { x: h ? 34 : -34, rotate: h ? 5 : -5 } : {}}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 5, width: 190, marginBottom: 4 }}>
-          {Array.from({ length: 21 }, (_, i) => <span key={i} className={`cndl ${cut ? 'out' : ''}`}><i /></span>)}</div>
-        <div className="lay" style={{ width: 150 }}>🍓 🍓 🍓</div><div className="lay" style={{ width: 200 }} /><div className="lay" style={{ width: 250 }} />
-      </motion.div>)}
-    </div>
+    <CuteCake cut={cut} />
     {!cut && <Btn glow onClick={cutCake}>{C.cake.button}</Btn>}
     {cut && <><Burst /><motion.h1 className="big" initial={{ scale: 0 }} animate={{ scale: 1 }}>{C.cake.done}</motion.h1>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2 }}><Btn onClick={next}>{C.cake.next}</Btn></motion.div></>}
@@ -137,13 +170,13 @@ function Balloons({ next, sfx }) {
 function Letter({ next }) {
   const L = C.letter
   return <div className="page top" style={{ background: 'radial-gradient(circle at 50% 0,#ffe9c4,#f6d6c4 45%,#e8c5b0)' }}><Ambient icons={['💗', '✨', '🌹']} n={14} /><Petals />
-    <div className="z" style={{ paddingTop: '2rem' }}>
+    <div className="z">
       <motion.h1 className="big" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>{L.title}</motion.h1>
       <motion.div className="letterbox" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .4 }}>
         {L.body.map((t, i) => <p key={i}>{t}</p>)}<p className="hl">{L.highlight}</p>{L.after.map((t, i) => <p key={i}>{t}</p>)}
         <p style={{ whiteSpace: 'pre-line', textAlign: 'right' }}>{L.signoff}</p>
       </motion.div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.4rem', justifyContent: 'center', margin: '1rem 0' }}>{L.gallery.map((p, i) => <Photo key={i} i={i} {...p} />)}</div>
+      <div className="gallery">{L.gallery.map((p, i) => <Photo key={i} i={i} {...p} />)}</div>
       <Btn glow onClick={next}>{L.next}</Btn>
     </div></div>
 }
@@ -154,17 +187,17 @@ function Final({ replay, sfx }) {
   const yes = () => { setStep('yes'); sfx.celebrate() }
   return <div className="page" style={{ background: step === 'no' ? '#cdbfb2' : undefined, transition: 'background 1s' }}><Ambient icons={['💗', '🌹']} n={10} />{step === 'yes' && <><Petals /><Burst n={70} /></>}
     <div className="z"><AnimatePresence mode="wait">
-      {step === 'pre' && <motion.p key="p" className="hand" style={{ fontSize: '2.2rem' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>{F.pre}</motion.p>}
+      {step === 'pre' && <motion.p key="p" className="hand-lg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>{F.pre}</motion.p>}
       {step === 'ask' && <motion.div key="a" className="z" initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }}><h1 className="big">{F.question}</h1>
-        <div style={{ display: 'flex', gap: '1.4rem' }}><Btn glow onClick={yes}>{F.yes}</Btn><Btn alt onClick={() => setStep('no')}>{F.no}</Btn></div></motion.div>}
+        <div className="action-row"><Btn glow onClick={yes}>{F.yes}</Btn><Btn alt onClick={() => setStep('no')}>{F.no}</Btn></div></motion.div>}
       {step === 'yes' && <motion.div key="y" className="z" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         <div className="roses">{['🌹', '🌷', '🌹', '🌸', '🌹', '🌷', '🌹'].map((r, i) => <motion.span key={i} initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: i * .45, type: 'spring' }}>{r}</motion.span>)}</div>
         <motion.h1 className="big" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3 }}>{F.yesTitle}</motion.h1>
         <motion.div className="letterbox" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.6 }}>{F.yesText.map((t, i) => <p key={i}>{t}</p>)}</motion.div>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 5 }}><Btn alt onClick={replay}>{F.replay}</Btn></motion.div></motion.div>}
       {step === 'no' && <motion.div key="n" className="z" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <motion.div style={{ fontSize: '5rem' }} animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.6 }}>🥺</motion.div>
-        <h1 className="big">{F.noTitle}</h1><p className="hand" style={{ fontSize: '1.7rem', whiteSpace: 'pre-line' }}>{F.noText}</p>
+        <motion.div style={{ fontSize: 'clamp(3.5rem, 12vw, 5rem)' }} animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 1.6 }}>🥺</motion.div>
+        <h1 className="big">{F.noTitle}</h1><p className="hand-md" style={{ whiteSpace: 'pre-line' }}>{F.noText}</p>
         <Btn onClick={replay}>{F.replay}</Btn></motion.div>}
     </AnimatePresence></div></div>
 }

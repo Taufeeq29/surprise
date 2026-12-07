@@ -9,7 +9,7 @@ export const C = {
   memories: {
     title: 'Our Little Memory Book 📖',
     photos: [
-      
+
       { src: img('moni4.jpeg'), caption: 'That smile again 🌸' },
       { src: img('moni3.jpeg'), caption: 'Laughing for no reason' },
       { src: img('moniii-photo-2.jpeg'), caption: 'My favourite kind of day' },
@@ -43,13 +43,15 @@ export const C = {
       'Whenever life becomes difficult, remember that you are stronger than you think, more beautiful than you realize, and more special than words can describe.',
       'And one thing I want you to remember:',
     ],
-    highlight: 'TAUFEEQ IS ALWAYS THERE FOR YOU. ❤️',
+    highlight: 'TAUFEEE IS ALWAYS THERE FOR YOU. ❤️',
     after: [
       'Not just during the happiest moments, but also during the difficult days. I’ll always wish for your happiness, celebrate your achievements, support your dreams, and hope that life treats you beautifully.',
       'You deserve the world, Moniii.',
       'Once again, Happy 21st Birthday!',
+      'You’re my everything Drlngg',
+      'Taufee is YOURSS ❤️'
     ],
-    signoff: 'With lots of love,\nYour Taufeeq ❤️',
+    signoff: 'With lots of love,\nYour Taufeeee ❤️',
     gallery: [
       { src: img('m1.jpeg'), caption: 'Always smiling' },
       { src: img('m2.jpeg'), caption: 'My favourite person' },
